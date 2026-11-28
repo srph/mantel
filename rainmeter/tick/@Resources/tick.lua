@@ -72,12 +72,13 @@ function Update()
         local colour = accent and SKIN:GetVariable('Accent') or ink
         local scale = tonumber(SKIN:GetVariable('Scale')) or 1
 
+        SKIN:Bang('!SetVariable', 'HoverInk', ink)
         SKIN:Bang('!SetOption', 'Text', 'Text', text)
         SKIN:Bang('!SetOption', 'Text', 'FontColor', colour .. ',' .. math.floor(235 * strength))
         SKIN:Bang('!SetOption', 'Track', 'LineColor', ink .. ',' .. math.floor(46 * strength))
         SKIN:Bang('!SetOption', 'Arc', 'LineColor', SKIN:GetVariable(ring) .. ',' .. math.floor(255 * strength))
         SKIN:Bang('!SetOption', 'Bell', 'FontColor', colour .. ',210')
-        SKIN:Bang('!SetOption', 'Clock', 'FontColor', ink .. ',110')
+        SKIN:Bang('!SetOption', 'Clock', 'FontColor', ink .. ',255')
         for _, meter in ipairs({ 'Track', 'Arc' }) do
             SKIN:Bang(glyph == 'Ring' and '!ShowMeter' or '!HideMeter', meter)
         end
