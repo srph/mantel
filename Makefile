@@ -2,11 +2,11 @@ PS = powershell -NoProfile -ExecutionPolicy Bypass -File
 
 .PHONY: build install start dev uninstall
 
-# Optimised build at target/release/tick.exe
+# Optimised build at target/release/mantel.exe
 build:
 	cargo build --release
 
-# Build, copy to %LOCALAPPDATA%\tick, start at login, and dock the Rainmeter widget
+# Build, copy to %LOCALAPPDATA%\Mantel, start at login, and dock the Rainmeter widget
 install: build
 	$(PS) scripts/install.ps1
 

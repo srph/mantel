@@ -1,4 +1,4 @@
-# Draws assets/tick.ico: a dark rounded tile with a three-quarter accent ring.
+# Draws assets/mantel.ico: a dark rounded tile with a three-quarter accent ring.
 # Only needed if you want to change the icon; the .ico is checked in.
 Add-Type -AssemblyName System.Drawing
 
@@ -57,7 +57,7 @@ $images = foreach ($n in $sizes) {
     , $ms.ToArray()
 }
 
-$out = Join-Path (Split-Path $PSScriptRoot -Parent) 'assets\tick.ico'
+$out = Join-Path (Split-Path $PSScriptRoot -Parent) 'assets\mantel.ico'
 $fs = [System.IO.File]::Create($out)
 $w = New-Object System.IO.BinaryWriter $fs
 $w.Write([int16]0); $w.Write([int16]1); $w.Write([int16]$sizes.Count)

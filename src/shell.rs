@@ -41,9 +41,9 @@ pub enum Command {
 }
 
 const EVENTS: [(Command, PCWSTR); 3] = [
-    (Command::Show, w!("Local\\tick.show")),
-    (Command::Quit, w!("Local\\tick.quit")),
-    (Command::Toggle, w!("Local\\tick.toggle")),
+    (Command::Show, w!("Local\\mantel.show")),
+    (Command::Quit, w!("Local\\mantel.quit")),
+    (Command::Toggle, w!("Local\\mantel.toggle")),
 ];
 
 struct SendHandles([HANDLE; 3]);
@@ -52,7 +52,7 @@ unsafe impl Send for SendHandles {}
 /// Returns false if another instance is already running, after passing `command` to it.
 pub fn claim_instance(command: Command) -> bool {
     unsafe {
-        let mutex = CreateMutexW(None, true, w!("Local\\tick.instance"));
+        let mutex = CreateMutexW(None, true, w!("Local\\mantel.instance"));
         let already = GetLastError() == ERROR_ALREADY_EXISTS;
         if mutex.is_ok() && !already {
             // Held for the life of the process.
@@ -72,7 +72,7 @@ pub fn claim_instance(command: Command) -> bool {
     }
 }
 
-/// Listen for commands from later launches (`tick`, `tick --toggle`, `tick --quit`).
+/// Listen for commands from later launches (`mantel`, `mantel --toggle`, `mantel --quit`).
 pub fn listen(tx: async_channel::Sender<Command>) {
     let handles = unsafe {
         SendHandles(EVENTS.map(|(_, name)| {
@@ -98,8 +98,8 @@ pub fn listen(tx: async_channel::Sender<Command>) {
 
 // ── Rainmeter widget docking ─────────────────────────────────────────────────
 
-const SKIN_SUFFIX: &str = "\\tick\\Widget\\Widget.ini";
-const SKIN_CONFIG: &str = "tick\\Widget";
+const SKIN_SUFFIX: &str = "\\Mantel\\Widget\\Widget.ini";
+const SKIN_CONFIG: &str = "Mantel\\Widget";
 /// Gap between the widget and the tray, in pixels at 100% scale.
 const GAP: f32 = 4.0;
 

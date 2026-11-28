@@ -1,4 +1,4 @@
-//! Persisted data: timer, alarms and window placement, stored as JSON in %APPDATA%\tick.
+//! Persisted data: timer, alarms and window placement, stored as JSON in %APPDATA%\Mantel.
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs, path::PathBuf, thread, time::Duration};
@@ -7,7 +7,7 @@ pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("tick");
+    let dir = base.join("Mantel");
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -72,7 +72,7 @@ pub struct Alarm {
     pub remind_min: u32,
     #[serde(default)]
     pub snoozed_until_ms: Option<i64>,
-    /// Which sound rings. 0 is tick's own chime; see `sound`.
+    /// Which sound rings. 0 is Mantel's own chime; see `sound`.
     #[serde(default)]
     pub sound: u8,
 }

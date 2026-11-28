@@ -114,13 +114,13 @@ fn open_main(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
-            title: Some("tick".into()),
+            title: Some("Mantel".into()),
             appears_transparent: true,
             traffic_light_position: None,
         }),
         display_id: display,
         window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
-        app_id: Some("tick".into()),
+        app_id: Some("mantel".into()),
         ..Default::default()
     };
     let handle = cx

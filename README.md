@@ -1,8 +1,8 @@
-# tick
+# Mantel
 
 A countdown timer and alarm clock for Windows 11. A small widget sits next to the system tray and shows the time left, so it stays visible while the window is closed.
 
-<img src="docs/window.png" width="380" alt="The tick window with a timer running">
+<img src="docs/window.png" width="380" alt="The Mantel window with a timer running">
 
 <img src="docs/widget.png" alt="The widget next to the system tray">
 
@@ -15,11 +15,11 @@ A countdown timer and alarm clock for Windows 11. A small widget sits next to th
 You need Windows 11, [Rust](https://rustup.rs), [Rainmeter](https://www.rainmeter.net) and `make`.
 
 ```sh
-git clone git@github.com:srph/tick.git
-cd tick
+git clone git@github.com:srph/mantel.git
+cd mantel
 make install
 ```
 
-This builds the app, copies it to `%LOCALAPPDATA%\tick`, starts it at login and docks the widget. Open the window with `make start`, or by clicking the widget.
+This builds the app, copies it to `%LOCALAPPDATA%\Mantel`, starts it at login and docks the widget. Open the window with `make start`, or by clicking the widget.
 
-To remove it, run `make uninstall`. Your timers and alarms stay in `%APPDATA%\tick`.
+To remove it, run `make uninstall`. Your timers and alarms stay in `%APPDATA%\Mantel`.

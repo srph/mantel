@@ -82,10 +82,10 @@ const IDLE: u8 = 0;
 const PREVIEW: u8 = 1;
 const RINGING: u8 = 2;
 
-/// Sound 0 is tick's own chime. The rest are the alarm sounds that ship with Windows,
+/// Sound 0 is Mantel's own chime. The rest are the alarm sounds that ship with Windows,
 /// named as the Windows Clock app names them.
 const NAMES: [&str; 11] = [
-    "Tick",
+    "Mantel",
     "Chimes",
     "Xylophone",
     "Chords",

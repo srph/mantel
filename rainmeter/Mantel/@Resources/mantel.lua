@@ -1,4 +1,4 @@
--- Draws what the tick app last wrote to widget.json.
+-- Draws what the Mantel app last wrote to widget.json.
 -- The countdown is computed here from an end time, so it keeps going on its own.
 
 local path, lastKey, lastRaw
