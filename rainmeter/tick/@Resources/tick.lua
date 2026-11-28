@@ -1,0 +1,95 @@
+-- Draws what the tick app last wrote to widget.json.
+-- The countdown is computed here from an end time, so it keeps going on its own.
+
+local path, lastKey, lastRaw
+
+function Initialize()
+    path = SELF:GetOption('File')
+    lastKey = ''
+    lastRaw = '{"mode":"idle"}'
+end
+
+local function read()
+    local file = io.open(path, 'r')
+    if not file then return lastRaw end
+    local raw = file:read('*a')
+    file:close()
+    if raw and raw:find('"mode"') then lastRaw = raw end
+    return lastRaw
+end
+
+local function number(raw, key)
+    return tonumber(raw:match('"' .. key .. '"%s*:%s*(-?[%d%.]+)')) or 0
+end
+
+-- "5h 42m" above an hour, "24:05" below.
+local function countdown(seconds)
+    if seconds >= 3600 then
+        return string.format('%dh %02dm', math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
+    end
+    return string.format('%d:%02d', math.floor(seconds / 60), seconds % 60)
+end
+
+-- "2d 1h", "3h 12m", "42m"
+local function distance(seconds)
+    local minutes = math.max(1, math.ceil(seconds / 60))
+    if minutes >= 1440 then
+        return string.format('%dd %dh', math.floor(minutes / 1440), math.floor(minutes % 1440 / 60))
+    elseif minutes >= 60 then
+        return string.format('%dh %02dm', math.floor(minutes / 60), minutes % 60)
+    end
+    return minutes .. 'm'
+end
+
+function Update()
+    local raw = read()
+    local mode = raw:match('"mode"%s*:%s*"(%a+)"') or 'idle'
+    local now = os.time()
+    local text, share, glyph, strength, accent = '', 0, 'Clock', 1, false
+
+    if mode == 'timer' then
+        local left = math.max(0, number(raw, 'end') - now)
+        text, glyph = countdown(left), 'Ring'
+        share = left / math.max(1, number(raw, 'total'))
+    elseif mode == 'paused' then
+        local left = number(raw, 'remaining')
+        text, glyph, strength = countdown(left), 'Ring', 0.45
+        share = left / math.max(1, number(raw, 'total'))
+    elseif mode == 'alarm' then
+        local left = number(raw, 'end') - now
+        if left > 0 then text, glyph = distance(left), 'Bell' end
+    elseif mode == 'ringing' then
+        text, glyph, accent = raw:match('"text"%s*:%s*"([^"]*)"') or '', 'Bell', true
+    end
+
+    local light = SKIN:GetMeasure('Theme'):GetValue() == 1
+    local key = table.concat({ text, glyph, strength, tostring(accent), tostring(light) }, '|')
+    if key ~= lastKey then
+        lastKey = key
+        local ink = light and '0,0,0' or '255,255,255'
+        local colour = accent and SKIN:GetVariable('Accent') or ink
+        local scale = tonumber(SKIN:GetVariable('Scale')) or 1
+
+        SKIN:Bang('!SetOption', 'Text', 'Text', text)
+        SKIN:Bang('!SetOption', 'Text', 'FontColor', colour .. ',' .. math.floor(235 * strength))
+        SKIN:Bang('!SetOption', 'Track', 'LineColor', ink .. ',' .. math.floor(46 * strength))
+        SKIN:Bang('!SetOption', 'Arc', 'LineColor', SKIN:GetVariable('Accent') .. ',' .. math.floor(255 * strength))
+        SKIN:Bang('!SetOption', 'Bell', 'FontColor', colour .. ',210')
+        SKIN:Bang('!SetOption', 'Clock', 'FontColor', ink .. ',110')
+        for _, meter in ipairs({ 'Track', 'Arc' }) do
+            SKIN:Bang(glyph == 'Ring' and '!ShowMeter' or '!HideMeter', meter)
+        end
+        SKIN:Bang(glyph == 'Bell' and '!ShowMeter' or '!HideMeter', 'Bell')
+        SKIN:Bang(glyph == 'Clock' and '!ShowMeter' or '!HideMeter', 'Clock')
+
+        -- Size the hover pill to the text.
+        SKIN:Bang('!UpdateMeter', 'Text')
+        local meter = SKIN:GetMeter('Text')
+        local width = text == '' and 32 * scale or meter:GetX() + meter:GetW() + 10 * scale
+        SKIN:Bang('!SetVariable', 'BgW', math.ceil(width))
+        SKIN:Bang('!UpdateMeter', '*')
+        SKIN:Bang('!Redraw')
+    end
+
+    return share
+end
