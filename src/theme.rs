@@ -33,6 +33,10 @@ pub fn faint() -> Hsla {
 pub fn accent() -> Hsla {
     c(0xFF9F0A)
 }
+/// The timer ring while more than a quarter is left.
+pub fn blue() -> Hsla {
+    c(0x0A84FF)
+}
 pub fn danger() -> Hsla {
     c(0xFF453A)
 }

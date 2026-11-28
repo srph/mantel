@@ -22,12 +22,12 @@ local function number(raw, key)
     return tonumber(raw:match('"' .. key .. '"%s*:%s*(-?[%d%.]+)')) or 0
 end
 
--- "5h 42m" above an hour, "24:05" below.
+-- "5:42:10" above an hour, "24:05" below.
 local function countdown(seconds)
-    if seconds >= 3600 then
-        return string.format('%dh %02dm', math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
-    end
-    return string.format('%d:%02d', math.floor(seconds / 60), seconds % 60)
+    seconds = math.floor(seconds)
+    local h, m, s = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60
+    if h > 0 then return string.format('%d:%02d:%02d', h, m, s) end
+    return string.format('%d:%02d', m, s)
 end
 
 -- "2d 1h", "3h 12m", "42m"
@@ -62,8 +62,10 @@ function Update()
         text, glyph, accent = raw:match('"text"%s*:%s*"([^"]*)"') or '', 'Bell', true
     end
 
+    -- The ring is blue until a quarter is left, then orange.
+    local ring = share <= 0.25 and 'Accent' or 'Blue'
     local light = SKIN:GetMeasure('Theme'):GetValue() == 1
-    local key = table.concat({ text, glyph, strength, tostring(accent), tostring(light) }, '|')
+    local key = table.concat({ text, glyph, strength, tostring(accent), tostring(light), ring }, '|')
     if key ~= lastKey then
         lastKey = key
         local ink = light and '0,0,0' or '255,255,255'
@@ -73,7 +75,7 @@ function Update()
         SKIN:Bang('!SetOption', 'Text', 'Text', text)
         SKIN:Bang('!SetOption', 'Text', 'FontColor', colour .. ',' .. math.floor(235 * strength))
         SKIN:Bang('!SetOption', 'Track', 'LineColor', ink .. ',' .. math.floor(46 * strength))
-        SKIN:Bang('!SetOption', 'Arc', 'LineColor', SKIN:GetVariable('Accent') .. ',' .. math.floor(255 * strength))
+        SKIN:Bang('!SetOption', 'Arc', 'LineColor', SKIN:GetVariable(ring) .. ',' .. math.floor(255 * strength))
         SKIN:Bang('!SetOption', 'Bell', 'FontColor', colour .. ',210')
         SKIN:Bang('!SetOption', 'Clock', 'FontColor', ink .. ',110')
         for _, meter in ipairs({ 'Track', 'Arc' }) do

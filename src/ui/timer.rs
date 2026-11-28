@@ -23,6 +23,8 @@ const PRESETS: [u32; 5] = [25, 60, 240, 360, 480];
 const MAX_MINUTES: f32 = 720.0;
 const RING: f32 = 236.0;
 const STROKE: f32 = 5.0;
+/// Share of the timer left at which the ring turns from blue to orange.
+const LOW: f32 = 0.25;
 
 pub struct TimerView {
     engine: Entity<Engine>,
@@ -30,6 +32,8 @@ pub struct TimerView {
     /// When Stop was first pressed. A second press confirms.
     armed: Option<Instant>,
     armed_t: Tween,
+    /// 0 while the ring is blue, 1 once a quarter is left and it turns orange.
+    warm: Tween,
     _subs: [Subscription; 2],
 }
 
@@ -50,6 +54,7 @@ impl TimerView {
             ruler,
             armed: None,
             armed_t: Tween::at(0.0),
+            warm: Tween::at(0.0),
             _subs: subs,
         }
     }
@@ -157,7 +162,18 @@ impl TimerView {
             window.request_animation_frame();
         }
         let fraction = (remaining as f32 / total.max(1) as f32).clamp(0.0, 1.0);
-        let arc = if paused { theme::faint() } else { theme::accent() };
+        let warm = if fraction <= LOW { 1.0 } else { 0.0 };
+        if self.warm.target() != warm {
+            self.warm.to(warm, 600.0);
+        }
+        if self.warm.active() {
+            window.request_animation_frame();
+        }
+        let arc = if paused {
+            theme::faint()
+        } else {
+            theme::mix(theme::blue(), theme::accent(), self.warm.get())
+        };
         let caption = if paused {
             "Paused".to_string()
         } else {
