@@ -2,6 +2,7 @@
 
 use super::{
     enter, icon, icon_button, pill,
+    sounds::{self, PickerEvent, SoundPicker},
     ruler::{Ruler, RulerEvent, RulerKind},
 };
 use crate::{
@@ -71,6 +72,8 @@ pub struct AlarmsView {
     snooze_x: Tween,
     remind_x: Tween,
     delete_armed: Option<Instant>,
+    /// The sound list, while it is open over the editor.
+    picker: Option<(Entity<SoundPicker>, Subscription)>,
     _subs: [Subscription; 2],
 }
 
@@ -96,6 +99,7 @@ impl AlarmsView {
             snooze_x: Tween::at(0.0),
             remind_x: Tween::at(0.0),
             delete_armed: None,
+            picker: None,
             _subs: subs,
         }
     }
@@ -113,23 +117,46 @@ impl AlarmsView {
                 snooze_min: state.snooze_min,
                 remind_min: state.remind_min,
                 snoozed_until_ms: None,
+                sound: state.alarm_sound,
             }
         });
         self.ruler.update(cx, |ruler, cx| ruler.set(alarm.minutes(), false, cx));
         self.snooze_x.set(index_of(SNOOZE, alarm.snooze_min));
         self.remind_x.set(index_of(REMIND, alarm.remind_min));
         self.delete_armed = None;
+        self.picker = None;
         self.draft = Some(alarm);
         cx.notify();
     }
 
     /// Leave the editor without saving. Returns false if it wasn't open.
     pub fn cancel_edit(&mut self, cx: &mut Context<Self>) -> bool {
-        let was_open = self.draft.take().is_some();
+        // Leaves the sound list first, then the editor.
+        let was_open = self.picker.take().is_some() || self.draft.take().is_some();
         if was_open {
             cx.notify();
         }
         was_open
+    }
+
+    fn open_picker(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.draft.as_ref().map(|draft| draft.sound) else {
+            return;
+        };
+        let picker = cx.new(|_| SoundPicker::new(current));
+        let sub = cx.subscribe(&picker, |this: &mut Self, _, event: &PickerEvent, cx| {
+            match *event {
+                PickerEvent::Picked(sound) => {
+                    if let Some(draft) = this.draft.as_mut() {
+                        draft.sound = sound;
+                    }
+                }
+                PickerEvent::Close => this.picker = None,
+            }
+            cx.notify();
+        });
+        self.picker = Some((picker, sub));
+        cx.notify();
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
@@ -431,6 +458,9 @@ impl AlarmsView {
                 this.remind_x.to(index_of(REMIND, value), 300.0);
             }
         });
+        let sound = div().child(
+            sounds::chip("sound", draft.sound, false).on_click(cx.listener(|this, _, _, cx| this.open_picker(cx))),
+        );
 
         div()
             .size_full()
@@ -497,7 +527,8 @@ impl AlarmsView {
                     .flex_col()
                     .gap(px(10.0))
                     .child(setting("Snooze", snooze))
-                    .child(setting("Reminder", remind)),
+                    .child(setting("Reminder", remind))
+                    .child(setting("Sound", sound)),
             )
             .child(div().flex_1())
             .child(
@@ -511,6 +542,9 @@ impl AlarmsView {
 
 impl Render for AlarmsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((picker, _)) = &self.picker {
+            return enter("alarm-sound", picker.clone()).into_any_element();
+        }
         match self.draft.clone() {
             Some(draft) => enter("alarm-editor", self.editor(draft, window, cx)).into_any_element(),
             None => enter("alarm-list", self.list(window, cx)).into_any_element(),

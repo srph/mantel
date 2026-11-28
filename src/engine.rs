@@ -54,6 +54,7 @@ pub enum Ring {
         hour: u32,
         minute: u32,
         snooze_min: u32,
+        sound: u8,
     },
 }
 
@@ -157,6 +158,7 @@ impl Engine {
                 hour: alarm.hour,
                 minute: alarm.minute,
                 snooze_min: alarm.snooze_min,
+                sound: alarm.sound,
             };
             if let Some(until) = alarm.snoozed_until_ms {
                 if until <= now {
@@ -227,13 +229,21 @@ impl Engine {
         if should_ring && !self.sound_on && self.ring_since_ms == 0 {
             self.ring_since_ms = now_ms();
             self.sound_on = true;
-            sound::start_alarm();
+            sound::start_alarm(self.ring_sound());
         } else if !should_ring && self.ring_since_ms != 0 {
             sound::stop();
             self.sound_on = false;
             self.ring_since_ms = 0;
         }
         cx.emit(EngineEvent::RingChanged);
+    }
+
+    /// The sound for whatever is at the front of the ring queue.
+    fn ring_sound(&self) -> u8 {
+        match self.ringing.front() {
+            Some(Ring::Alarm { sound, .. }) => *sound,
+            _ => self.state.timer_sound,
+        }
     }
 
     fn persist(&self) {
@@ -314,6 +324,12 @@ impl Engine {
         self.state.timer_minutes = minutes.max(1);
     }
 
+    pub fn set_timer_sound(&mut self, sound: u8, cx: &mut Context<Self>) {
+        self.state.timer_sound = sound;
+        self.persist();
+        cx.notify();
+    }
+
     pub fn toggle_pause(&mut self, cx: &mut Context<Self>) {
         self.state.timer = match self.state.timer {
             Timer::Running { end_ms, total_ms } => Timer::Paused {
@@ -367,6 +383,7 @@ impl Engine {
         alarm.enabled = true;
         self.state.snooze_min = alarm.snooze_min;
         self.state.remind_min = alarm.remind_min;
+        self.state.alarm_sound = alarm.sound;
         if alarm.id == 0 {
             alarm.id = self.state.next_id;
             self.state.next_id += 1;

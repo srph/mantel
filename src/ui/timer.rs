@@ -3,6 +3,7 @@
 use super::{
     enter, pill,
     ruler::{Ruler, RulerEvent, RulerKind},
+    sounds::{self, PickerEvent, SoundPicker},
 };
 use crate::{
     engine::{Engine, now_ms},
@@ -34,6 +35,8 @@ pub struct TimerView {
     armed_t: Tween,
     /// 0 while the ring is blue, 1 once a quarter is left and it turns orange.
     warm: Tween,
+    /// The sound list, while it is open over the setup screen.
+    picker: Option<(Entity<SoundPicker>, Subscription)>,
     _subs: [Subscription; 2],
 }
 
@@ -55,8 +58,34 @@ impl TimerView {
             armed: None,
             armed_t: Tween::at(0.0),
             warm: Tween::at(0.0),
+            picker: None,
             _subs: subs,
         }
+    }
+
+    fn open_picker(&mut self, cx: &mut Context<Self>) {
+        let current = self.engine.read(cx).state.timer_sound;
+        let picker = cx.new(|_| SoundPicker::new(current));
+        let sub = cx.subscribe(&picker, |this: &mut Self, _, event: &PickerEvent, cx| {
+            match *event {
+                PickerEvent::Picked(sound) => {
+                    this.engine.update(cx, |engine, cx| engine.set_timer_sound(sound, cx));
+                }
+                PickerEvent::Close => this.picker = None,
+            }
+            cx.notify();
+        });
+        self.picker = Some((picker, sub));
+        cx.notify();
+    }
+
+    /// Leave the sound list. Returns false if it wasn't open.
+    pub fn close_picker(&mut self, cx: &mut Context<Self>) -> bool {
+        let was_open = self.picker.take().is_some();
+        if was_open {
+            cx.notify();
+        }
+        was_open
     }
 
     fn disarm(&mut self, cx: &mut Context<Self>) {
@@ -139,6 +168,12 @@ impl TimerView {
                     .flex()
                     .gap(px(8.0))
                     .children(PRESETS.map(|m| preset(m, cx))),
+            )
+            .child(
+                div().mt(px(14.0)).child(
+                    sounds::chip("sound", self.engine.read(cx).state.timer_sound, true)
+                        .on_click(cx.listener(|this, _, _, cx| this.open_picker(cx))),
+                ),
             )
             .child(div().flex_1())
             .child(
@@ -379,9 +414,13 @@ impl Render for TimerView {
                     self.armed = None;
                     self.armed_t.set(0.0);
                 }
-                enter("timer-setup", self.setup(cx)).into_any_element()
+                match &self.picker {
+                    Some((picker, _)) => enter("timer-sound", picker.clone()).into_any_element(),
+                    None => enter("timer-setup", self.setup(cx)).into_any_element(),
+                }
             }
             Some((remaining, total, paused)) => {
+                self.picker = None;
                 enter("timer-running", self.running(remaining, total, paused, window, cx)).into_any_element()
             }
         }

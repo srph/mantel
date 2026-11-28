@@ -72,6 +72,9 @@ pub struct Alarm {
     pub remind_min: u32,
     #[serde(default)]
     pub snoozed_until_ms: Option<i64>,
+    /// Which sound rings. 0 is tick's own chime; see `sound`.
+    #[serde(default)]
+    pub sound: u8,
 }
 
 impl Alarm {
@@ -95,6 +98,8 @@ pub struct State {
     /// Defaults for new alarms; they follow the last values chosen.
     pub snooze_min: u32,
     pub remind_min: u32,
+    pub alarm_sound: u8,
+    pub timer_sound: u8,
 }
 
 impl Default for State {
@@ -106,6 +111,8 @@ impl Default for State {
             next_id: 1,
             snooze_min: 10,
             remind_min: 0,
+            alarm_sound: 0,
+            timer_sound: 0,
         }
     }
 }

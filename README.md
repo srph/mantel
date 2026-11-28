@@ -7,7 +7,7 @@ A countdown timer and alarm clock for Windows 11. A small widget sits next to th
 <img src="docs/widget.png" alt="The widget next to the system tray">
 
 - **Timer:** set a duration on a ruler, pause, add or remove five minutes, and stop with a second press.
-- **Alarms:** one-off or repeating, each with its own snooze and reminder time. Slide to stop when one rings.
+- **Alarms:** one-off or repeating, each with its own sound, snooze and reminder time. Slide to stop when one rings.
 - **Widget:** shows the running timer, or the time until the next alarm. Click to open, middle-click to pause, right-click to quit.
 
 ## Installation

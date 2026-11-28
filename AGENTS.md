@@ -34,7 +34,7 @@ There are no tests. Check changes with `cargo build` and by running the app.
 - `src/engine.rs`: timer and alarm logic, ringing, and everything written to disk.
 - `src/state.rs`: the persisted types and atomic file writes.
 - `src/shell.rs`: Win32 code, including the thread that docks the widget.
-- `src/ui/`: the views. `ruler.rs` is the drag ruler, `ring.rs` is the ringing card and the reminder.
+- `src/ui/`: the views. `ruler.rs` is the drag ruler, `sounds.rs` is the sound list, `ring.rs` is the ringing card and the reminder.
 - `src/theme.rs`: colours, font and the `Tween` used for animation.
 - `rainmeter/tick/@Resources/tick.lua`: reads `widget.json` and formats the widget text.
 
@@ -49,4 +49,4 @@ There are no tests. Check changes with `cargo build` and by running the app.
 - **Keep the keepalive window.** GPUI quits when the last window closes, so a hidden window keeps the app alive.
 - **Quit the app before building.** A running `tick.exe` locks the file. Run `tick.exe --quit` first. `make install` does this itself.
 - **Scripts may run in 32-bit PowerShell.** GnuWin32 `make` starts the 32-bit one, where `$env:ProgramFiles` is the x86 folder. Use `$env:ProgramW6432`.
-- **Avoid new dependencies.** Sounds are generated in code and icons are embedded SVGs.
+- **Avoid new dependencies.** Sounds are a chime generated in code plus the alarm sounds in `%WINDIR%\Media`, played with `PlaySoundW`. Icons are embedded SVGs.

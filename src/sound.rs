@@ -1,8 +1,17 @@
-//! Synthesised chimes played through the Windows mixer. No audio files, no extra dependencies.
+//! Alarm sounds, played through the Windows mixer: a synthesised chime plus the sounds Windows ships.
 
-use std::{f32::consts::TAU, sync::OnceLock};
+use std::{
+    f32::consts::TAU,
+    os::windows::ffi::OsStrExt as _,
+    path::PathBuf,
+    sync::{
+        OnceLock,
+        atomic::{AtomicU8, Ordering},
+    },
+    time::Duration,
+};
 use windows::{
-    Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FLAGS, SND_LOOP, SND_MEMORY, SND_NODEFAULT},
+    Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_FLAGS, SND_LOOP, SND_MEMORY, SND_NODEFAULT},
     core::PCWSTR,
 };
 
@@ -67,27 +76,128 @@ fn ping_wav() -> &'static [u8] {
     })
 }
 
-fn play(bytes: &'static [u8], flags: SND_FLAGS) {
+/// What the speaker is busy with, so a preview never cuts off a real alarm.
+static MODE: AtomicU8 = AtomicU8::new(IDLE);
+const IDLE: u8 = 0;
+const PREVIEW: u8 = 1;
+const RINGING: u8 = 2;
+
+/// Sound 0 is tick's own chime. The rest are the alarm sounds that ship with Windows,
+/// named as the Windows Clock app names them.
+const NAMES: [&str; 11] = [
+    "Tick",
+    "Chimes",
+    "Xylophone",
+    "Chords",
+    "Tap",
+    "Jingle",
+    "Transition",
+    "Descending",
+    "Bounce",
+    "Echo",
+    "Ascending",
+];
+
+/// Null-terminated paths of the Windows sounds that exist on this machine, by sound id.
+fn files() -> &'static [Option<Vec<u16>>] {
+    static FILES: OnceLock<Vec<Option<Vec<u16>>>> = OnceLock::new();
+    FILES.get_or_init(|| {
+        let windows = std::env::var_os("WINDIR").map(PathBuf::from).unwrap_or_else(|| r"C:\Windows".into());
+        (0..NAMES.len())
+            .map(|id| {
+                let path = windows.join("Media").join(format!("Alarm{id:02}.wav"));
+                (id > 0 && path.is_file()).then(|| path.as_os_str().encode_wide().chain([0]).collect())
+            })
+            .collect()
+    })
+}
+
+fn file(sound: u8) -> Option<&'static [u16]> {
+    files().get(sound as usize)?.as_deref()
+}
+
+/// Every sound that can be picked, in menu order.
+pub fn available() -> Vec<u8> {
+    (0..NAMES.len() as u8).filter(|id| *id == 0 || file(*id).is_some()).collect()
+}
+
+/// A missing or unknown sound falls back to the chime, and is named as such.
+pub fn name(sound: u8) -> &'static str {
+    if file(sound).is_some() { NAMES[sound as usize] } else { NAMES[0] }
+}
+
+/// Length of a WAV file, from its header.
+fn wav_duration(bytes: &[u8]) -> Option<Duration> {
+    let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    let (mut at, mut byte_rate) = (12, 0);
+    while at + 8 <= bytes.len() {
+        let size = word(at + 4)?;
+        match &bytes[at..at + 4] {
+            b"fmt " => byte_rate = word(at + 16)?,
+            b"data" if byte_rate > 0 => return Some(Duration::from_millis(size as u64 * 1000 / byte_rate as u64)),
+            _ => {}
+        }
+        at += 8 + size as usize + (size as usize & 1);
+    }
+    None
+}
+
+/// How long one play of the sound lasts.
+pub fn duration(sound: u8) -> Duration {
+    file(sound)
+        .and_then(|path| std::fs::read(String::from_utf16_lossy(&path[..path.len() - 1])).ok())
+        .and_then(|bytes| wav_duration(&bytes))
+        .unwrap_or(Duration::from_millis(1600))
+}
+
+fn play(sound: u8, flags: SND_FLAGS) {
     unsafe {
-        let _ = PlaySoundW(
-            PCWSTR(bytes.as_ptr() as *const u16),
-            None,
-            SND_MEMORY | SND_ASYNC | SND_NODEFAULT | flags,
-        );
+        let _ = match file(sound) {
+            Some(path) => PlaySoundW(PCWSTR(path.as_ptr()), None, SND_FILENAME | SND_ASYNC | SND_NODEFAULT | flags),
+            None => play_memory(alarm_wav(), flags),
+        };
     }
 }
 
-/// Loop the alarm chime until `stop` is called.
-pub fn start_alarm() {
-    play(alarm_wav(), SND_LOOP);
+unsafe fn play_memory(bytes: &'static [u8], flags: SND_FLAGS) -> windows::core::BOOL {
+    unsafe { PlaySoundW(PCWSTR(bytes.as_ptr() as *const u16), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT | flags) }
+}
+
+/// Loop the sound until `stop` is called.
+pub fn start_alarm(sound: u8) {
+    MODE.store(RINGING, Ordering::Relaxed);
+    play(sound, SND_LOOP);
+}
+
+/// Play the sound once. Does nothing, and returns false, while an alarm is ringing.
+pub fn preview(sound: u8) -> bool {
+    if MODE.load(Ordering::Relaxed) == RINGING {
+        return false;
+    }
+    MODE.store(PREVIEW, Ordering::Relaxed);
+    play(sound, SND_FLAGS(0));
+    true
+}
+
+pub fn stop_preview() {
+    if MODE.load(Ordering::Relaxed) == PREVIEW {
+        stop();
+    }
 }
 
 /// One quiet two-note ping.
 pub fn ping() {
-    play(ping_wav(), SND_FLAGS(0));
+    if MODE.load(Ordering::Relaxed) == RINGING {
+        return;
+    }
+    MODE.store(IDLE, Ordering::Relaxed);
+    unsafe {
+        let _ = play_memory(ping_wav(), SND_FLAGS(0));
+    }
 }
 
 pub fn stop() {
+    MODE.store(IDLE, Ordering::Relaxed);
     unsafe {
         let _ = PlaySoundW(PCWSTR::null(), None, SND_FLAGS(0));
     }

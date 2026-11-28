@@ -3,6 +3,7 @@
 pub mod alarms;
 pub mod ring;
 pub mod ruler;
+pub mod sounds;
 pub mod timer;
 
 use crate::{
@@ -136,7 +137,10 @@ impl Root {
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event.keystroke.key.as_str() {
             "escape" => {
-                let handled = self.tab == Tab::Alarms && self.alarms.update(cx, |view, cx| view.cancel_edit(cx));
+                let handled = match self.tab {
+                    Tab::Timer => self.timer.update(cx, |view, cx| view.close_picker(cx)),
+                    Tab::Alarms => self.alarms.update(cx, |view, cx| view.cancel_edit(cx)),
+                };
                 if !handled {
                     window.remove_window();
                 }
