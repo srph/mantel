@@ -1,6 +1,8 @@
 # Mantel
 
-A countdown timer and alarm clock for Windows 11. A small widget sits next to the system tray and shows the time left, so it stays visible while the window is closed.
+Timer and alarm clock widget on Windows 11. Built with [GPUI](https://gpui.rs) and [Rainmeter](https://www.rainmeter.net).
+
+A small widget sits next to the system tray and shows the time left, so it stays visible while the window is closed.
 
 <img src="docs/window.png" width="380" alt="The Mantel window with a timer running">
 
