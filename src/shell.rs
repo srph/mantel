@@ -25,8 +25,7 @@ use windows::{
                 ASFW_ANY, AllowSetForegroundWindow, FindWindowExW, FindWindowW, GW_HWNDPREV,
                 GetClassNameW, GetForegroundWindow, GetWindow, GetWindowRect,
                 GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST, IsWindowVisible,
-                SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
-                ShowWindow,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
             },
         },
     },
@@ -200,7 +199,7 @@ fn fullscreen_app(taskbar: HWND, skin: HWND) -> bool {
 struct Dock {
     position: Option<(i32, i32)>,
     scale: Option<u32>,
-    hidden: bool,
+    hidden: Option<bool>,
 }
 
 impl Dock {
@@ -243,12 +242,12 @@ impl Dock {
             );
         }
 
+        // Hide through Rainmeter: it shows its window again on the next update after a plain
+        // `ShowWindow`. Unknown at first, so a skin left hidden by an earlier run comes back.
         let hide = fullscreen_app(taskbar, skin);
-        if hide != self.hidden {
-            self.hidden = hide;
-            unsafe {
-                let _ = ShowWindow(skin, if hide { SW_HIDE } else { SW_SHOWNOACTIVATE });
-            }
+        if self.hidden != Some(hide) {
+            self.hidden = Some(hide);
+            bang(&rainmeter, &[if hide { "!Hide" } else { "!Show" }, SKIN_CONFIG]);
         }
 
         if !hide && unsafe { IsWindowVisible(skin).as_bool() } && is_behind(skin, taskbar) {
