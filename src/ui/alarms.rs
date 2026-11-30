@@ -23,7 +23,7 @@ use std::{
 const SNOOZE: &[u32] = &[5, 10, 15, 30];
 const REMIND: &[u32] = &[0, 5, 10, 15, 30];
 const DAYS: [&str; 7] = ["M", "T", "W", "T", "F", "S", "S"];
-const DAY_NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_NAMES: [&str; 7] = ["M", "T", "W", "TH", "F", "SA", "SU"];
 const SEGMENT: f32 = 44.0;
 
 fn index_of(options: &[u32], value: u32) -> f32 {
@@ -34,7 +34,7 @@ fn repeat_summary(alarm: &Alarm) -> String {
     let d = alarm.days;
     match (d.iter().filter(|on| **on).count(), d[5], d[6]) {
         (0, _, _) => String::new(),
-        (7, _, _) => "Every day".into(),
+        (7, _, _) => "Daily".into(),
         (5, false, false) => "Weekdays".into(),
         (2, true, true) => "Weekends".into(),
         _ => DAY_NAMES
@@ -42,7 +42,7 @@ fn repeat_summary(alarm: &Alarm) -> String {
             .zip(d)
             .filter_map(|(name, on)| on.then_some(*name))
             .collect::<Vec<_>>()
-            .join(" "),
+            .join("/"),
     }
 }
 
