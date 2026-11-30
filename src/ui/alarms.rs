@@ -1,7 +1,9 @@
 //! The alarms tab: a list with switches, and an editor built around the same ruler as the timer.
 
 use super::{
-    enter, icon, icon_button, pill,
+    enter,
+    field::Field,
+    icon, icon_button, pill,
     sounds::{self, PickerEvent, SoundPicker},
     ruler::{Ruler, RulerEvent, RulerKind},
 };
@@ -12,7 +14,7 @@ use crate::{
     theme::{self, Tween},
 };
 use chrono::{Local, Timelike};
-use gpui::{Context, Div, Entity, FontWeight, Subscription, Window, div, prelude::*, px, relative};
+use gpui::{Context, Div, Entity, FocusHandle, FontWeight, Subscription, Window, div, prelude::*, px, relative};
 use std::{
     collections::HashMap,
     time::{Duration, Instant},
@@ -74,12 +76,14 @@ pub struct AlarmsView {
     delete_armed: Option<Instant>,
     /// The sound list, while it is open over the editor.
     picker: Option<(Entity<SoundPicker>, Subscription)>,
+    label: Entity<Field>,
     _subs: [Subscription; 2],
 }
 
 impl AlarmsView {
-    pub fn new(engine: Entity<Engine>, cx: &mut Context<Self>) -> Self {
+    pub fn new(engine: Entity<Engine>, back: FocusHandle, cx: &mut Context<Self>) -> Self {
         let ruler = cx.new(|_| Ruler::new(RulerKind::Clock, 7 * 60));
+        let label = cx.new(|cx| Field::new("None", back, cx));
         let subs = [
             cx.observe(&engine, |_, _, cx| cx.notify()),
             cx.subscribe(&ruler, |this: &mut Self, ruler, _: &RulerEvent, cx| {
@@ -100,6 +104,7 @@ impl AlarmsView {
             remind_x: Tween::at(0.0),
             delete_armed: None,
             picker: None,
+            label,
             _subs: subs,
         }
     }
@@ -118,9 +123,11 @@ impl AlarmsView {
                 remind_min: state.remind_min,
                 snoozed_until_ms: None,
                 sound: state.alarm_sound,
+                label: String::new(),
             }
         });
         self.ruler.update(cx, |ruler, cx| ruler.set(alarm.minutes(), false, cx));
+        self.label.update(cx, |field, cx| field.set_text(&alarm.label, cx));
         self.snooze_x.set(index_of(SNOOZE, alarm.snooze_min));
         self.remind_x.set(index_of(REMIND, alarm.remind_min));
         self.delete_armed = None;
@@ -164,6 +171,7 @@ impl AlarmsView {
             let minutes = self.ruler.read(cx).minutes();
             alarm.hour = minutes / 60;
             alarm.minute = minutes % 60;
+            alarm.label = self.label.read(cx).text().to_string();
             self.engine.update(cx, |engine, cx| engine.save_alarm(alarm, cx));
         }
         cx.notify();
@@ -212,6 +220,9 @@ impl AlarmsView {
         let mut detail = repeat_summary(alarm);
         if let Some(until) = alarm.snoozed_until_ms {
             detail = format!("Snoozed to {}", fmt::clock_at(until));
+        }
+        if !alarm.label.is_empty() {
+            detail = format!("{} \u{00B7} {detail}", alarm.label);
         }
         let (id, enabled, for_edit) = (alarm.id, alarm.enabled, alarm.clone());
 
@@ -526,6 +537,7 @@ impl AlarmsView {
                     .flex()
                     .flex_col()
                     .gap(px(10.0))
+                    .child(setting("Label", div().w(px(182.0)).child(self.label.clone())))
                     .child(setting("Snooze", snooze))
                     .child(setting("Reminder", remind))
                     .child(setting("Sound", sound)),

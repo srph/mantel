@@ -6,6 +6,7 @@ use crate::{
 };
 use chrono::{Datelike, Days, Local, TimeZone};
 use gpui::{Context, EventEmitter, Task};
+use serde_json::json;
 use std::{
     collections::VecDeque,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -48,6 +49,7 @@ pub fn next_occurrence(alarm: &Alarm, after_ms: i64) -> Option<i64> {
 pub enum Ring {
     Timer {
         total_ms: i64,
+        label: String,
     },
     Alarm {
         id: u64,
@@ -55,6 +57,7 @@ pub enum Ring {
         minute: u32,
         snooze_min: u32,
         sound: u8,
+        label: String,
     },
 }
 
@@ -65,6 +68,7 @@ pub enum EngineEvent {
         hour: u32,
         minute: u32,
         minutes: u32,
+        label: String,
     },
 }
 
@@ -144,7 +148,10 @@ impl Engine {
                 self.state.timer = Timer::Idle;
                 changed = true;
                 if now - end_ms <= GRACE_MS {
-                    rings.push(Ring::Timer { total_ms });
+                    rings.push(Ring::Timer {
+                        total_ms,
+                        label: self.state.timer_label.clone(),
+                    });
                 }
             }
         }
@@ -159,6 +166,7 @@ impl Engine {
                 minute: alarm.minute,
                 snooze_min: alarm.snooze_min,
                 sound: alarm.sound,
+                label: alarm.label.clone(),
             };
             if let Some(until) = alarm.snoozed_until_ms {
                 if until <= now {
@@ -191,6 +199,7 @@ impl Engine {
                         hour: alarm.hour,
                         minute: alarm.minute,
                         minutes: ((due - now + MIN_MS - 1) / MIN_MS) as u32,
+                        label: alarm.label.clone(),
                     });
                 }
             }
@@ -254,44 +263,56 @@ impl Engine {
     /// The small file the Rainmeter skin reads. Times are whole epoch seconds.
     fn widget_json(&self) -> String {
         let now = now_ms();
-        match self.ringing.front() {
-            Some(Ring::Timer { .. }) => return r#"{"mode":"ringing","text":"0:00"}"#.into(),
-            Some(Ring::Alarm { hour, minute, .. }) => {
-                return format!(
-                    r#"{{"mode":"ringing","text":"{}"}}"#,
-                    crate::fmt::clock_string(*hour, *minute)
-                );
-            }
-            None => {}
-        }
-        match self.state.timer {
-            Timer::Running { end_ms, total_ms } => format!(
-                r#"{{"mode":"timer","end":{},"total":{}}}"#,
-                end_ms / 1000,
-                total_ms / 1000
-            ),
-            Timer::Paused { remaining_ms, total_ms } => format!(
-                r#"{{"mode":"paused","remaining":{},"total":{}}}"#,
-                (remaining_ms + 999) / 1000,
-                total_ms / 1000
-            ),
-            Timer::Idle => match self.next_alarm_ms(now) {
-                Some(at) => format!(r#"{{"mode":"alarm","end":{}}}"#, at / 1000),
-                None => r#"{"mode":"idle"}"#.into(),
+        let mut json = match self.ringing.front() {
+            Some(Ring::Timer { label, .. }) => json!({ "mode": "ringing", "text": "0:00", "label": label }),
+            Some(Ring::Alarm { hour, minute, label, .. }) => json!({
+                "mode": "ringing",
+                "text": crate::fmt::clock_string(*hour, *minute),
+                "label": label,
+            }),
+            None => match self.state.timer {
+                Timer::Running { end_ms, total_ms } => json!({
+                    "mode": "timer",
+                    "end": end_ms / 1000,
+                    "total": total_ms / 1000,
+                    "label": self.state.timer_label,
+                }),
+                Timer::Paused { remaining_ms, total_ms } => json!({
+                    "mode": "paused",
+                    "remaining": (remaining_ms + 999) / 1000,
+                    "total": total_ms / 1000,
+                    "label": self.state.timer_label,
+                }),
+                Timer::Idle => match self.next_alarm(now) {
+                    Some((at, alarm)) => json!({ "mode": "alarm", "end": at / 1000, "label": alarm.label }),
+                    None => json!({ "mode": "idle" }),
+                },
             },
+        };
+        // Leave out an empty label.
+        if json["label"] == "" {
+            if let Some(map) = json.as_object_mut() {
+                map.remove("label");
+            }
         }
+        json.to_string()
     }
 
     pub fn next_alarm_ms(&self, now: i64) -> Option<i64> {
+        self.next_alarm(now).map(|(at, _)| at)
+    }
+
+    /// The enabled alarm that rings soonest, and when.
+    fn next_alarm(&self, now: i64) -> Option<(i64, &Alarm)> {
         self.state
             .alarms
             .iter()
             .filter(|a| a.enabled)
             .filter_map(|a| match (a.snoozed_until_ms, next_occurrence(a, now)) {
-                (Some(s), Some(n)) => Some(s.min(n)),
-                (s, n) => s.or(n),
+                (Some(s), Some(n)) => Some((s.min(n), a)),
+                (s, n) => s.or(n).map(|at| (at, a)),
             })
-            .min()
+            .min_by_key(|(at, _)| *at)
     }
 
     // ── Timer ────────────────────────────────────────────────────────────────
@@ -322,6 +343,10 @@ impl Engine {
 
     pub fn set_timer_minutes(&mut self, minutes: u32) {
         self.state.timer_minutes = minutes.max(1);
+    }
+
+    pub fn set_timer_label(&mut self, label: &str) {
+        self.state.timer_label = label.trim().to_string();
     }
 
     pub fn set_timer_sound(&mut self, sound: u8, cx: &mut Context<Self>) {
@@ -381,6 +406,7 @@ impl Engine {
     pub fn save_alarm(&mut self, mut alarm: Alarm, cx: &mut Context<Self>) {
         alarm.snoozed_until_ms = None;
         alarm.enabled = true;
+        alarm.label = alarm.label.trim().to_string();
         self.state.snooze_min = alarm.snooze_min;
         self.state.remind_min = alarm.remind_min;
         self.state.alarm_sound = alarm.sound;

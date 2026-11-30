@@ -174,7 +174,7 @@ fn sync_ring(cx: &mut App) {
     }
 }
 
-fn show_toast(hour: u32, minute: u32, minutes: u32, cx: &mut App) {
+fn show_toast(hour: u32, minute: u32, minutes: u32, label: String, cx: &mut App) {
     sound::ping();
     let (mut bounds, display) = corner(ring::TOAST_WIDTH, ring::TOAST_HEIGHT, cx);
     if cx.global::<Shared>().ring.is_some() {
@@ -183,7 +183,7 @@ fn show_toast(hour: u32, minute: u32, minutes: u32, cx: &mut App) {
     }
     let _ = cx.open_window(popup(bounds, display, true), |window, cx| {
         after_open(window, cx, shell::float);
-        cx.new(|cx| Toast::new(hour, minute, minutes, window, cx))
+        cx.new(|cx| Toast::new(hour, minute, minutes, label, window, cx))
     });
 }
 
@@ -227,9 +227,11 @@ fn main() {
         let hidden = Bounds::new(point(px(0.0), px(0.0)), size(px(1.0), px(1.0)));
         let _ = cx.open_window(popup(hidden, None, false), |_, cx| cx.new(|_| Keepalive));
 
-        cx.subscribe(&engine, |_, event: &EngineEvent, cx| match *event {
+        cx.subscribe(&engine, |_, event: &EngineEvent, cx| match event {
             EngineEvent::RingChanged => sync_ring(cx),
-            EngineEvent::Reminder { hour, minute, minutes } => show_toast(hour, minute, minutes, cx),
+            EngineEvent::Reminder { hour, minute, minutes, label } => {
+                show_toast(*hour, *minute, *minutes, label.clone(), cx)
+            }
         })
         .detach();
 

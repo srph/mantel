@@ -22,6 +22,28 @@ local function number(raw, key)
     return tonumber(raw:match('"' .. key .. '"%s*:%s*(-?[%d%.]+)')) or 0
 end
 
+-- A JSON string value, with escapes undone. Empty if the key is missing.
+local function str(raw, key)
+    local start = select(2, raw:find('"' .. key .. '"%s*:%s*"'))
+    if not start then return '' end
+    local out, i = {}, start + 1
+    while i <= #raw do
+        local c = raw:sub(i, i)
+        if c == '"' then break end
+        if c == '\\' then
+            i = i + 1
+            c = raw:sub(i, i)
+            if c == 'u' then
+                local code = tonumber(raw:sub(i + 1, i + 4), 16) or 63
+                c, i = code < 128 and string.char(code) or '?', i + 4
+            end
+        end
+        out[#out + 1] = c
+        i = i + 1
+    end
+    return table.concat(out)
+end
+
 -- "5:42:10" above an hour, "24:05" below.
 local function countdown(seconds)
     seconds = math.floor(seconds)
@@ -59,13 +81,15 @@ function Update()
         local left = number(raw, 'end') - now
         if left > 0 then text, glyph = distance(left), 'Bell' end
     elseif mode == 'ringing' then
-        text, glyph, accent = raw:match('"text"%s*:%s*"([^"]*)"') or '', 'Bell', true
+        text, glyph, accent = str(raw, 'text'), 'Bell', true
     end
+    -- Shown on hover, for whichever timer or alarm the widget is showing.
+    local label = mode == 'idle' and '' or str(raw, 'label')
 
     -- The ring is blue until a quarter is left, then orange.
     local ring = share <= 0.25 and 'Accent' or 'Blue'
     local light = SKIN:GetMeasure('Theme'):GetValue() == 1
-    local key = table.concat({ text, glyph, strength, tostring(accent), tostring(light), ring }, '|')
+    local key = table.concat({ text, glyph, strength, tostring(accent), tostring(light), ring, label }, '|')
     if key ~= lastKey then
         lastKey = key
         local ink = light and '0,0,0' or '255,255,255'
@@ -74,6 +98,8 @@ function Update()
 
         SKIN:Bang('!SetVariable', 'HoverInk', ink)
         SKIN:Bang('!SetOption', 'Text', 'Text', text)
+        SKIN:Bang('!SetOption', 'Hit', 'ToolTipText', label)
+        SKIN:Bang('!SetOption', 'Hit', 'ToolTipHidden', label == '' and 1 or 0)
         SKIN:Bang('!SetOption', 'Text', 'FontColor', colour .. ',' .. math.floor(235 * strength))
         SKIN:Bang('!SetOption', 'Track', 'LineColor', ink .. ',' .. math.floor(46 * strength))
         SKIN:Bang('!SetOption', 'Arc', 'LineColor', SKIN:GetVariable(ring) .. ',' .. math.floor(255 * strength))

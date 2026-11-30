@@ -1,7 +1,9 @@
 //! The countdown tab: pick a duration on the ruler, then watch the ring run down.
 
 use super::{
-    enter, pill,
+    enter,
+    field::{Field, FieldEvent},
+    pill,
     ruler::{Ruler, RulerEvent, RulerKind},
     sounds::{self, PickerEvent, SoundPicker},
 };
@@ -11,7 +13,7 @@ use crate::{
     theme::{self, Tween},
 };
 use gpui::{
-    Animation, AnimationExt as _, Bounds, Context, Div, Entity, FontWeight, Hsla, PathBuilder,
+    Animation, AnimationExt as _, Bounds, Context, Div, Entity, FocusHandle, FontWeight, Hsla, PathBuilder,
     Pixels, Point, Stateful, Subscription, Window, canvas, div, fill, point, prelude::*,
     pulsating_between, px, relative, size,
 };
@@ -37,14 +39,27 @@ pub struct TimerView {
     warm: Tween,
     /// The sound list, while it is open over the setup screen.
     picker: Option<(Entity<SoundPicker>, Subscription)>,
-    _subs: [Subscription; 2],
+    label: Entity<Field>,
+    _subs: [Subscription; 3],
 }
 
 impl TimerView {
-    pub fn new(engine: Entity<Engine>, cx: &mut Context<Self>) -> Self {
-        let minutes = engine.read(cx).state.timer_minutes;
+    pub fn new(engine: Entity<Engine>, back: FocusHandle, cx: &mut Context<Self>) -> Self {
+        let (minutes, text) = {
+            let state = &engine.read(cx).state;
+            (state.timer_minutes, state.timer_label.clone())
+        };
         let ruler = cx.new(|_| Ruler::new(RulerKind::Duration { max: MAX_MINUTES }, minutes));
+        let label = cx.new(|cx| {
+            let mut field = Field::new("Label", back, cx);
+            field.set_text(&text, cx);
+            field
+        });
         let subs = [
+            cx.subscribe(&label, |this: &mut Self, label, _: &FieldEvent, cx| {
+                let text = label.read(cx).text().to_string();
+                this.engine.update(cx, |engine, _| engine.set_timer_label(&text));
+            }),
             cx.observe(&engine, |_, _, cx| cx.notify()),
             cx.subscribe(&ruler, |this: &mut Self, ruler, _: &RulerEvent, cx| {
                 let minutes = ruler.read(cx).minutes();
@@ -59,6 +74,7 @@ impl TimerView {
             armed_t: Tween::at(0.0),
             warm: Tween::at(0.0),
             picker: None,
+            label,
             _subs: subs,
         }
     }
@@ -170,10 +186,15 @@ impl TimerView {
                     .children(PRESETS.map(|m| preset(m, cx))),
             )
             .child(
-                div().mt(px(14.0)).child(
-                    sounds::chip("sound", self.engine.read(cx).state.timer_sound, true)
-                        .on_click(cx.listener(|this, _, _, cx| this.open_picker(cx))),
-                ),
+                div()
+                    .mt(px(14.0))
+                    .flex()
+                    .gap(px(8.0))
+                    .child(div().w(px(150.0)).child(self.label.clone()))
+                    .child(
+                        sounds::chip("sound", self.engine.read(cx).state.timer_sound, true)
+                            .on_click(cx.listener(|this, _, _, cx| this.open_picker(cx))),
+                    ),
             )
             .child(div().flex_1())
             .child(
@@ -209,6 +230,7 @@ impl TimerView {
         } else {
             theme::mix(theme::blue(), theme::accent(), self.warm.get())
         };
+        let label = self.engine.read(cx).state.timer_label.clone();
         let caption = if paused {
             "Paused".to_string()
         } else {
@@ -297,6 +319,16 @@ impl TimerView {
                             .flex_col()
                             .items_center()
                             .justify_center()
+                            .when(!label.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .mb(px(2.0))
+                                        .text_size(px(13.0))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme::dim())
+                                        .child(label),
+                                )
+                            })
                             .child(time)
                             .child(
                                 div()

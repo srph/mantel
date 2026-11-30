@@ -75,6 +75,9 @@ pub struct Alarm {
     /// Which sound rings. 0 is Mantel's own chime; see `sound`.
     #[serde(default)]
     pub sound: u8,
+    /// Shown with the alarm. Empty is none.
+    #[serde(default)]
+    pub label: String,
 }
 
 impl Alarm {
@@ -93,6 +96,8 @@ pub struct State {
     pub timer: Timer,
     /// Last duration chosen on the ruler, in minutes.
     pub timer_minutes: u32,
+    /// Label for the timer, kept for the next one like the duration. Empty is none.
+    pub timer_label: String,
     pub alarms: Vec<Alarm>,
     pub next_id: u64,
     /// Defaults for new alarms; they follow the last values chosen.
@@ -107,6 +112,7 @@ impl Default for State {
         Self {
             timer: Timer::Idle,
             timer_minutes: 360,
+            timer_label: String::new(),
             alarms: Vec::new(),
             next_id: 1,
             snooze_min: 10,

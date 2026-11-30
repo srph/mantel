@@ -171,16 +171,17 @@ impl Render for RingView {
             return div().into_any_element();
         };
         let (glyph, label, title, suffix, snooze) = match ring {
-            Ring::Timer { total_ms } => (
+            Ring::Timer { total_ms, label } => (
                 "timer",
-                format!("{} timer", fmt::words(total_ms / 60_000)),
+                if label.is_empty() { format!("{} timer", fmt::words(total_ms / 60_000)) } else { label },
                 "Time's up".to_string(),
                 "",
                 None,
             ),
-            Ring::Alarm { hour, minute, snooze_min, .. } => {
+            Ring::Alarm { hour, minute, snooze_min, label, .. } => {
                 let (time, meridiem) = fmt::clock(hour, minute);
-                ("bell", "Alarm".to_string(), time, meridiem, Some(snooze_min))
+                let label = if label.is_empty() { "Alarm".to_string() } else { label };
+                ("bell", label, time, meridiem, Some(snooze_min))
             }
         };
 
@@ -269,7 +270,7 @@ pub struct Toast {
 }
 
 impl Toast {
-    pub fn new(hour: u32, minute: u32, minutes: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(hour: u32, minute: u32, minutes: u32, label: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.spawn_in(window, async move |_, cx| {
             cx.background_executor().timer(Duration::from_secs(8)).await;
             let _ = cx.update(|window, _| window.remove_window());
@@ -277,7 +278,10 @@ impl Toast {
         .detach();
         Self {
             title: format!("Alarm in {}", fmt::words(minutes as i64)),
-            detail: fmt::clock_string(hour, minute),
+            detail: match fmt::clock_string(hour, minute) {
+                time if label.is_empty() => time,
+                time => format!("{time} \u{00B7} {label}"),
+            },
         }
     }
 }

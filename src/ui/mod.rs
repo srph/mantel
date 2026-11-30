@@ -1,6 +1,7 @@
 //! The main window: a slim title bar with two tabs over the timer and alarm views.
 
 pub mod alarms;
+pub mod field;
 pub mod ring;
 pub mod ruler;
 pub mod sounds;
@@ -84,9 +85,9 @@ pub struct Root {
 
 impl Root {
     pub fn new(engine: Entity<Engine>, saved: WindowState, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let timer = cx.new(|cx| TimerView::new(engine.clone(), cx));
-        let alarms = cx.new(|cx| AlarmsView::new(engine.clone(), cx));
         let focus = cx.focus_handle();
+        let timer = cx.new(|cx| TimerView::new(engine.clone(), focus.clone(), cx));
+        let alarms = cx.new(|cx| AlarmsView::new(engine.clone(), focus.clone(), cx));
         focus.focus(window);
         cx.observe_window_bounds(window, |this, window, cx| this.remember(window, cx))
             .detach();
@@ -146,7 +147,8 @@ impl Root {
                     window.remove_window();
                 }
             }
-            "space" if self.tab == Tab::Timer => {
+            // Not while typing in a field.
+            "space" if self.tab == Tab::Timer && self.focus.is_focused(window) => {
                 self.engine.update(cx, |engine, cx| engine.toggle_pause(cx));
             }
             _ => {}
