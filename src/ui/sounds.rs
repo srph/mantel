@@ -1,6 +1,6 @@
 //! Choosing a sound: a chip that shows the current one, and the list it opens.
 
-use super::{icon, icon_button};
+use super::{EDGE, icon, icon_button};
 use crate::{sound, theme};
 use gpui::{Context, Div, EventEmitter, FontWeight, Stateful, Window, div, prelude::*, px};
 use std::time::Instant;
@@ -84,8 +84,7 @@ impl SoundPicker {
             .flex()
             .flex_none()
             .items_center()
-            .pl(px(24.0))
-            .pr(px(16.0))
+            .px(px(EDGE))
             .cursor_pointer()
             .hover(|s| s.bg(gpui::white().opacity(0.025)))
             .on_click(cx.listener(move |this, _, _, cx| this.pick(id, cx)))
@@ -150,7 +149,7 @@ impl Render for SoundPicker {
                     .flex()
                     .items_center()
                     .gap(px(6.0))
-                    .px(px(14.0))
+                    .px(px(EDGE))
                     .child(icon_button("sounds-back", "back").on_click(cx.listener(|_, _, _, cx| {
                         cx.emit(PickerEvent::Close);
                     })))

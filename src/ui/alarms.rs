@@ -1,7 +1,7 @@
 //! The alarms tab: a list with switches, and an editor built around the same ruler as the timer.
 
 use super::{
-    enter,
+    EDGE, enter,
     field::Field,
     icon, icon_button, pill,
     sounds::{self, PickerEvent, SoundPicker},
@@ -232,7 +232,9 @@ impl AlarmsView {
             .id(("alarm", id))
             .flex()
             .items_center()
-            .px(px(24.0))
+            .pl(px(EDGE))
+            // The switch's hit area reaches 6px past it.
+            .pr(px(EDGE - 6.0))
             .py(px(13.0))
             .border_b_1()
             .border_color(theme::line())
@@ -305,8 +307,7 @@ impl AlarmsView {
             .flex()
             .items_center()
             .justify_between()
-            .pl(px(24.0))
-            .pr(px(16.0))
+            .px(px(EDGE))
             .child(div().text_size(px(13.0)).text_color(theme::dim()).child(summary))
             .child(
                 icon_button("add", "plus")
@@ -488,7 +489,7 @@ impl AlarmsView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(px(14.0))
+                    .px(px(EDGE))
                     .child(icon_button("back", "back").on_click(cx.listener(|this, _, _, cx| {
                         this.cancel_edit(cx);
                     })))
@@ -529,7 +530,7 @@ impl AlarmsView {
             .child(
                 div()
                     .mt(px(22.0))
-                    .px(px(24.0))
+                    .px(px(EDGE))
                     .flex()
                     .justify_between()
                     .children((0..7).map(|i| day(i, cx)).collect::<Vec<_>>()),
@@ -537,7 +538,7 @@ impl AlarmsView {
             .child(
                 div()
                     .mt(px(22.0))
-                    .px(px(24.0))
+                    .px(px(EDGE))
                     .flex()
                     .flex_col()
                     .gap(px(10.0))
@@ -548,7 +549,7 @@ impl AlarmsView {
             )
             .child(div().flex_1())
             .child(
-                div().w_full().flex().px(px(24.0)).pb(px(24.0)).child(
+                div().w_full().flex().px(px(EDGE)).pb(px(EDGE)).child(
                     pill("save", "Save", theme::accent(), theme::on_accent())
                         .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                 ),

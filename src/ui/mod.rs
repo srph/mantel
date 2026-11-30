@@ -70,6 +70,9 @@ pub fn enter(key: &'static str, content: impl IntoElement) -> impl IntoElement {
     )
 }
 
+/// The side margin every view lines up on. Buttons and switches sit on it by their outer edge.
+pub const EDGE: f32 = 24.0;
+
 const TAB_WIDTH: f32 = 74.0;
 
 pub struct Root {
@@ -222,8 +225,7 @@ impl Render for Root {
                     .flex_none()
                     .flex()
                     .items_center()
-                    .pl(px(14.0))
-                    .pr(px(12.0))
+                    .px(px(EDGE))
                     .child(self.tabs(cx))
                     .child(
                         div()

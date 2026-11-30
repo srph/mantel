@@ -1,7 +1,7 @@
 //! The countdown tab: pick a duration on the ruler, then watch the ring run down.
 
 use super::{
-    enter,
+    EDGE, enter,
     field::{Field, FieldEvent},
     pill,
     ruler::{Ruler, RulerEvent, RulerKind},
@@ -198,7 +198,7 @@ impl TimerView {
             )
             .child(div().flex_1())
             .child(
-                div().w_full().flex().px(px(24.0)).pb(px(24.0)).child(
+                div().w_full().flex().px(px(EDGE)).pb(px(EDGE)).child(
                     pill("start", "Start", theme::accent(), theme::on_accent()).on_click(cx.listener(
                         move |this, _, _, cx| {
                             let minutes = this.ruler.read(cx).minutes();
@@ -353,8 +353,8 @@ impl TimerView {
                     .w_full()
                     .flex()
                     .gap(px(10.0))
-                    .px(px(24.0))
-                    .pb(px(24.0))
+                    .px(px(EDGE))
+                    .pb(px(EDGE))
                     .child(left)
                     .child(stop),
             )
