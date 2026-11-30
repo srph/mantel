@@ -205,7 +205,7 @@ impl AlarmsView {
 
     // ── List ─────────────────────────────────────────────────────────────────
 
-    fn row(&mut self, alarm: &Alarm, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn row(&mut self, alarm: &Alarm, now: i64, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let target = if alarm.enabled { 1.0 } else { 0.0 };
         let tween = self.switches.entry(alarm.id).or_insert_with(|| Tween::at(target));
         if tween.target() != target {
@@ -217,11 +217,19 @@ impl AlarmsView {
         let t = tween.get();
 
         let (time, meridiem) = fmt::clock(alarm.hour, alarm.minute);
-        let status = match alarm.snoozed_until_ms {
-            Some(until) => format!("Snoozed to {}", fmt::clock_at(until)),
-            None => repeat_summary(alarm),
+        let (status, next) = match alarm.snoozed_until_ms {
+            Some(until) => (format!("Snoozed to {}", fmt::clock_at(until)), String::new()),
+            None => (
+                repeat_summary(alarm),
+                next_occurrence(alarm, now)
+                    .filter(|_| alarm.enabled)
+                    .map(|at| format!("In {}", fmt::until(at, now)))
+                    .unwrap_or_default(),
+            ),
         };
-        let detail = [alarm.label.as_str(), status.as_str()]
+        // The label gives way first, so the schedule always fits.
+        let label = alarm.label.clone();
+        let schedule = [status, next]
             .into_iter()
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
@@ -265,12 +273,18 @@ impl AlarmsView {
                                     .child(meridiem),
                             ),
                     )
-                    .when(!detail.is_empty(), |el| {
+                    .when(!label.is_empty() || !schedule.is_empty(), |el| {
+                        let both = !label.is_empty() && !schedule.is_empty();
                         el.child(
                             div()
+                                .flex()
                                 .text_size(px(12.5))
                                 .text_color(theme::dim())
-                                .child(detail),
+                                .when(!label.is_empty(), |el| el.child(div().min_w_0().truncate().child(label)))
+                                .when(both, |el| el.child(div().flex_none().px(px(4.0)).child("\u{00B7}")))
+                                .when(!schedule.is_empty(), |el| {
+                                    el.child(div().flex_none().whitespace_nowrap().child(schedule))
+                                }),
                         )
                     }),
             )
@@ -328,7 +342,7 @@ impl AlarmsView {
                 .child(div().text_size(px(13.0)).text_color(theme::dim()).child("No alarms"))
                 .into_any_element()
         } else {
-            let rows: Vec<_> = alarms.iter().map(|alarm| self.row(alarm, window, cx)).collect();
+            let rows: Vec<_> = alarms.iter().map(|alarm| self.row(alarm, now, window, cx)).collect();
             div()
                 .id("alarm-list")
                 .flex_1()
