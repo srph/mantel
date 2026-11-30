@@ -33,7 +33,7 @@ fn index_of(options: &[u32], value: u32) -> f32 {
 fn repeat_summary(alarm: &Alarm) -> String {
     let d = alarm.days;
     match (d.iter().filter(|on| **on).count(), d[5], d[6]) {
-        (0, _, _) => "Once".into(),
+        (0, _, _) => String::new(),
         (7, _, _) => "Every day".into(),
         (5, false, false) => "Weekdays".into(),
         (2, true, true) => "Weekends".into(),
@@ -217,13 +217,15 @@ impl AlarmsView {
         let t = tween.get();
 
         let (time, meridiem) = fmt::clock(alarm.hour, alarm.minute);
-        let mut detail = repeat_summary(alarm);
-        if let Some(until) = alarm.snoozed_until_ms {
-            detail = format!("Snoozed to {}", fmt::clock_at(until));
-        }
-        if !alarm.label.is_empty() {
-            detail = format!("{} \u{00B7} {detail}", alarm.label);
-        }
+        let status = match alarm.snoozed_until_ms {
+            Some(until) => format!("Snoozed to {}", fmt::clock_at(until)),
+            None => repeat_summary(alarm),
+        };
+        let detail = [alarm.label.as_str(), status.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{00B7} ");
         let (id, enabled, for_edit) = (alarm.id, alarm.enabled, alarm.clone());
 
         div()
@@ -261,12 +263,14 @@ impl AlarmsView {
                                     .child(meridiem),
                             ),
                     )
-                    .child(
-                        div()
-                            .text_size(px(12.5))
-                            .text_color(theme::dim())
-                            .child(detail),
-                    ),
+                    .when(!detail.is_empty(), |el| {
+                        el.child(
+                            div()
+                                .text_size(px(12.5))
+                                .text_color(theme::dim())
+                                .child(detail),
+                        )
+                    }),
             )
             .child(
                 div()
