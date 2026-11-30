@@ -87,7 +87,7 @@ impl RingView {
             .justify_center()
             .text_size(px(13.5))
             .text_color(theme::dim().opacity(1.0 - (progress * 2.2).min(1.0)))
-            .child(div().child("slide to stop").with_animation(
+            .child(div().child("Slide to Stop").with_animation(
                 "hint",
                 Animation::new(Duration::from_millis(2200))
                     .repeat()
