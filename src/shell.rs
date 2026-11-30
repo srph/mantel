@@ -24,7 +24,7 @@ use windows::{
             WindowsAndMessaging::{
                 ASFW_ANY, AllowSetForegroundWindow, FindWindowExW, FindWindowW, GW_HWNDPREV,
                 GetClassNameW, GetForegroundWindow, GetWindow, GetWindowRect,
-                GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST, IsWindowVisible,
+                GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible,
                 SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
             },
         },
@@ -296,6 +296,11 @@ fn hwnd(handle: isize) -> HWND {
 pub fn frame(handle: isize) -> Option<[i32; 4]> {
     let rect = rect_of(hwnd(handle))?;
     Some([rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top])
+}
+
+/// Minimized windows sit far off-screen, so their position is not worth keeping.
+pub fn is_minimized(handle: isize) -> bool {
+    unsafe { IsIconic(hwnd(handle)).as_bool() }
 }
 
 /// Put a window back exactly where `frame` found it.

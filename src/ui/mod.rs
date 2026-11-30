@@ -104,7 +104,8 @@ impl Root {
 
     /// Record where the window is, shortly after it stops moving.
     fn remember(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if window.is_maximized() || window.is_fullscreen() {
+        let handle = crate::shell::handle_of(window);
+        if window.is_maximized() || window.is_fullscreen() || handle.is_some_and(crate::shell::is_minimized) {
             return;
         }
         let bounds = window.bounds();
@@ -113,7 +114,7 @@ impl Root {
             y: Some(bounds.origin.y.into()),
             w: Some(bounds.size.width.into()),
             h: Some(bounds.size.height.into()),
-            frame: crate::shell::handle_of(window).and_then(crate::shell::frame),
+            frame: handle.and_then(crate::shell::frame),
             tab: self.tab,
         };
         let placement = self.placement;

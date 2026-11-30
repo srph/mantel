@@ -22,8 +22,8 @@ use ui::{
     ring::{self, RingView, Toast},
 };
 
-const DEFAULT_SIZE: (f32, f32) = (380.0, 620.0);
-const MIN_SIZE: (f32, f32) = (350.0, 580.0);
+const DEFAULT_SIZE: (f32, f32) = (380.0, 680.0);
+const MIN_SIZE: (f32, f32) = (350.0, 640.0);
 /// Space kept clear above the bottom edge of the screen for the taskbar.
 const TASKBAR: f32 = 48.0;
 const MARGIN: f32 = 12.0;
@@ -78,9 +78,14 @@ fn corner(width: f32, height: f32, cx: &App) -> (Bounds<Pixels>, Option<DisplayI
 /// Where the main window was last time, if that spot is still on a connected display.
 fn restored_bounds(saved: &WindowState, cx: &App) -> (Bounds<Pixels>, Option<DisplayId>) {
     if let (Some(x), Some(y), Some(w), Some(h)) = (saved.x, saved.y, saved.w, saved.h) {
+        // A window smaller than the current minimum was saved by an older build; give it the default.
+        let fit = |saved: f32, min: f32, default: f32| if saved < min { default } else { saved };
         let bounds = Bounds::new(
             point(px(x), px(y)),
-            size(px(w.max(MIN_SIZE.0)), px(h.max(MIN_SIZE.1))),
+            size(
+                px(fit(w, MIN_SIZE.0, DEFAULT_SIZE.0)),
+                px(fit(h, MIN_SIZE.1, DEFAULT_SIZE.1)),
+            ),
         );
         for display in cx.displays() {
             let visible = display.bounds().intersect(&bounds);
@@ -125,7 +130,9 @@ fn open_main(cx: &mut App) {
     };
     let handle = cx
         .open_window(options, |window, cx| {
-            let frame = saved.frame;
+            // The exact frame only applies when the saved spot is still on a display and big enough.
+            let fits = saved.w.zip(saved.h).is_some_and(|(w, h)| w >= MIN_SIZE.0 && h >= MIN_SIZE.1);
+            let frame = saved.frame.filter(|_| display.is_some() && fits);
             after_open(window, cx, move |handle| {
                 shell::soften_border(handle);
                 if let Some(frame) = frame {
