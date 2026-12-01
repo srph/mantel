@@ -17,6 +17,8 @@ const GRACE_MS: i64 = 10 * 60_000;
 /// The chime stops by itself after this long; the ring window stays up.
 const RING_SOUND_MS: i64 = 5 * 60_000;
 const MIN_MS: i64 = 60_000;
+/// How far ahead the widget file lists alarms.
+const WIDGET_DAYS: i64 = 8;
 
 pub fn now_ms() -> i64 {
     SystemTime::now()
@@ -283,10 +285,15 @@ impl Engine {
                     "total": total_ms / 1000,
                     "label": self.state.timer_label,
                 }),
-                Timer::Idle => match self.next_alarm(now) {
-                    Some((at, alarm)) => json!({ "mode": "alarm", "end": at / 1000, "label": alarm.label }),
-                    None => json!({ "mode": "idle" }),
-                },
+                Timer::Idle => {
+                    let alarms = self.upcoming_alarms(now);
+                    if alarms.is_empty() {
+                        json!({ "mode": "idle" })
+                    } else {
+                        let alarms: Vec<_> = alarms.iter().map(|(at, label)| json!([at / 1000, label])).collect();
+                        json!({ "mode": "alarm", "alarms": alarms })
+                    }
+                }
             },
         };
         // Leave out an empty label.
@@ -296,6 +303,33 @@ impl Engine {
             }
         }
         json.to_string()
+    }
+
+    /// Every time an enabled alarm rings in the coming week, soonest first. The widget steps
+    /// through these itself, so it still shows the next alarm when the file goes stale.
+    fn upcoming_alarms(&self, now: i64) -> Vec<(i64, &str)> {
+        let horizon = now + WIDGET_DAYS * 24 * 60 * MIN_MS;
+        let mut list = Vec::new();
+        for alarm in self.state.alarms.iter().filter(|a| a.enabled) {
+            let label = alarm.label.as_str();
+            if let Some(until) = alarm.snoozed_until_ms {
+                list.push((until, label));
+                if !alarm.repeats() {
+                    // A one-off alarm turns off once its snooze rings.
+                    continue;
+                }
+            }
+            let mut after = now;
+            while let Some(at) = next_occurrence(alarm, after).filter(|&at| at <= horizon) {
+                list.push((at, label));
+                if !alarm.repeats() {
+                    break;
+                }
+                after = at;
+            }
+        }
+        list.sort_by_key(|(at, _)| *at);
+        list
     }
 
     pub fn next_alarm_ms(&self, now: i64) -> Option<i64> {

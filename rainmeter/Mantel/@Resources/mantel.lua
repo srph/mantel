@@ -22,11 +22,10 @@ local function number(raw, key)
     return tonumber(raw:match('"' .. key .. '"%s*:%s*(-?[%d%.]+)')) or 0
 end
 
--- A JSON string value, with escapes undone. Empty if the key is missing.
-local function str(raw, key)
-    local start = select(2, raw:find('"' .. key .. '"%s*:%s*"'))
-    if not start then return '' end
-    local out, i = {}, start + 1
+-- The JSON string that starts at `i`, just past its opening quote, with escapes undone.
+-- Also returns where its closing quote is.
+local function quoted(raw, i)
+    local out = {}
     while i <= #raw do
         local c = raw:sub(i, i)
         if c == '"' then break end
@@ -41,7 +40,27 @@ local function str(raw, key)
         out[#out + 1] = c
         i = i + 1
     end
-    return table.concat(out)
+    return table.concat(out), i
+end
+
+-- A JSON string value. Empty if the key is missing.
+local function str(raw, key)
+    local start = select(2, raw:find('"' .. key .. '"%s*:%s*"'))
+    if not start then return '' end
+    return (quoted(raw, start + 1))
+end
+
+-- The first entry of "alarms" ([[end, label], ...], soonest first) that is still ahead.
+-- The app lists a week of them, so the widget moves on by itself when one passes.
+local function nextAlarm(raw, now)
+    local i = select(2, raw:find('"alarms"%s*:%s*%['))
+    while i do
+        local _, open, at = raw:find('^%s*%]?%s*,?%s*%[%s*(%d+)%s*,%s*"', i + 1)
+        if not open then return nil end
+        local label, close = quoted(raw, open + 1)
+        if tonumber(at) > now then return tonumber(at), label end
+        i = close
+    end
 end
 
 -- "5:42:10" above an hour, "24:05" below.
@@ -68,6 +87,8 @@ function Update()
     local mode = raw:match('"mode"%s*:%s*"(%a+)"') or 'idle'
     local now = os.time()
     local text, share, glyph, strength, accent = '', 0, 'Clock', 1, false
+    -- Shown on hover, for whichever timer or alarm the widget is showing.
+    local label = str(raw, 'label')
 
     if mode == 'timer' then
         local left = math.max(0, number(raw, 'end') - now)
@@ -78,13 +99,11 @@ function Update()
         text, glyph, strength = countdown(left), 'Ring', 0.45
         share = left / math.max(1, number(raw, 'total'))
     elseif mode == 'alarm' then
-        local left = number(raw, 'end') - now
-        if left > 0 then text, glyph = distance(left), 'Bell' end
+        local at, name = nextAlarm(raw, now)
+        if at then text, glyph, label = distance(at - now), 'Bell', name end
     elseif mode == 'ringing' then
         text, glyph, accent = str(raw, 'text'), 'Bell', true
     end
-    -- Shown on hover, for whichever timer or alarm the widget is showing.
-    local label = mode == 'idle' and '' or str(raw, 'label')
 
     -- The ring is blue until a quarter is left, then orange.
     local ring = share <= 0.25 and 'Accent' or 'Blue'
